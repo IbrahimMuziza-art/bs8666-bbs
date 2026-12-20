@@ -2,12 +2,12 @@
 
 CSV format (header row required, column order flexible)::
 
-    mark,diameter,shape_code,quantity,A,B,C
+    mark,diameter,shape_code,quantity,A,B,C,D
     B01,16,00,12,5800,,
-    B02,12,11,24,2400,600,
+    B02,12,11,24,2400,600,,
 
 ``diameter`` is in mm, ``quantity`` is the number of bars, and
-``A``/``B``/``C`` are scheduled dimensions in mm (blank when the
+``A``/``B``/``C``/``D`` are scheduled dimensions in mm (blank when the
 shape code does not need them).
 """
 
@@ -106,7 +106,7 @@ class BarSchedule:
                         "quantity must be numbers"
                     ) from None
                 dimensions: dict[str, float] = {}
-                for letter in ("A", "B", "C"):
+                for letter in ("A", "B", "C", "D"):
                     raw = cell(row, letter.lower())
                     if raw:
                         try:

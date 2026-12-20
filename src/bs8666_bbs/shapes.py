@@ -14,7 +14,20 @@ Code   Shape                             Cutting length
 21     U-bar                             ``A + B + C - r - 2*d``
 51     Closed rectangular link/stirrup   ``2*(A + B) + 12*d``
 63     Closed link, 135-degree hooks     ``2*(A + B) + 14*d``
+12     90-degree L-bar with hook         ``A + B - 0.5*r + 9*d``
+26     Z-bar / offset bar                ``A + B + C - r - 2*d``
+31     Double-bend / cranked bar         ``A + B + C + D - 1.5*r - 3*d``
+75     Circular link / ring              ``pi*(A - d) + 12*d``
 =====  ================================  ==========================
+
+Shape 12 adds a simplified 10*d hook allowance to the shape 11
+bend deduction (net ``-0.5*r - d + 10*d = -0.5*r + 9*d``).
+Shape 26 has two bends, hence the ``r + 2*d`` deduction.
+Shape 31 has three bends; the formula assumes three 90-degree
+bends with scheduled dimensions A-D (assumption documented here).
+Shape 75: A is the outside diameter of the ring; ``pi*(A - d)``
+is the centreline circumference and ``12*d`` is a simplified
+hook/lap allowance closing the ring.
 
 For shape 51 the ``12*d`` term is the standard hook/bob allowance for
 the two 90-degree hooks closing the link. For shape 63 the ``14*d``
@@ -40,6 +53,10 @@ SHAPE_DIMENSIONS: dict[str, tuple[str, ...]] = {
     "21": ("A", "B", "C"),
     "51": ("A", "B"),
     "63": ("A", "B"),
+    "12": ("A", "B"),
+    "26": ("A", "B", "C"),
+    "31": ("A", "B", "C", "D"),
+    "75": ("A",),
 }
 
 SHAPE_NAMES: dict[str, str] = {
@@ -48,6 +65,10 @@ SHAPE_NAMES: dict[str, str] = {
     "21": "U-bar",
     "51": "Closed rectangular link/stirrup",
     "63": "Closed link with 135-degree hooks",
+    "12": "90-degree L-bar with hook",
+    "26": "Z-bar / offset bar",
+    "31": "Double-bend / cranked bar",
+    "75": "Circular link / ring",
 }
 
 SUPPORTED_SHAPE_CODES: tuple[str, ...] = tuple(SHAPE_DIMENSIONS)
@@ -108,6 +129,7 @@ def cutting_length(
     a = dims["A"]
     b = dims.get("B", 0.0)
     c = dims.get("C", 0.0)
+    dd = dims.get("D", 0.0)
 
     if code == "00":
         length = a
@@ -119,6 +141,16 @@ def cutting_length(
         length = 2 * (a + b) + 12 * d
     elif code == "63":
         length = 2 * (a + b) + 14 * d
+    elif code == "12":
+        length = a + b - 0.5 * r + 9 * d
+    elif code == "26":
+        length = a + b + c - r - 2 * d
+    elif code == "31":
+        length = a + b + c + dd - 1.5 * r - 3 * d
+    elif code == "75":
+        if a <= d:
+            raise ValueError("Shape 75 outside diameter A must exceed bar diameter d")
+        length = math.pi * (a - d) + 12 * d
     else:  # pragma: no cover - normalise_shape_code guards this
         raise ValueError(f"Invalid shape code: {shape_code!r}")
 
