@@ -63,6 +63,42 @@ class TestShapes(unittest.TestCase):
         )
         self.assertEqual(cutting_length("63", 10, {"A": 350, "B": 350}), 1550)
 
+    def test_12_l_bar_with_hook(self):
+        # 3200 + 700 - 0.5*32 + 9*16 = 4028 -> 4050 rounded
+        dims = {"A": 3200, "B": 700}
+        self.assertEqual(cutting_length("12", 16, dims, round_up=False), 4028)
+        self.assertEqual(cutting_length("12", 16, dims), 4050)
+
+    def test_26_z_bar(self):
+        # 1200 + 800 + 1200 - 24 - 24 = 3152 -> 3175 rounded
+        dims = {"A": 1200, "B": 800, "C": 1200}
+        self.assertEqual(cutting_length("26", 12, dims, round_up=False), 3152)
+        self.assertEqual(cutting_length("26", 12, dims), 3175)
+
+    def test_31_double_bend(self):
+        # 1500+900+2400+900 - 1.5*70 - 3*20 = 5535 -> 5550 rounded
+        dims = {"A": 1500, "B": 900, "C": 2400, "D": 900}
+        self.assertEqual(cutting_length("31", 20, dims, round_up=False), 5535)
+        self.assertEqual(cutting_length("31", 20, dims), 5550)
+
+    def test_75_circular_link(self):
+        import math
+        expected = math.pi * (900 - 12) + 12 * 12
+        self.assertAlmostEqual(
+            cutting_length("75", 12, {"A": 900}, round_up=False), expected
+        )
+        self.assertEqual(cutting_length("75", 12, {"A": 900}), 2950)
+
+    def test_new_shape_invalid_dimensions(self):
+        with self.assertRaises(ValueError):  # 31 missing D
+            cutting_length("31", 20, {"A": 1, "B": 1, "C": 1})
+        with self.assertRaises(ValueError):  # 26 negative C
+            cutting_length("26", 12, {"A": 100, "B": 100, "C": -1})
+        with self.assertRaises(ValueError):  # 75 diameter <= bar dia
+            cutting_length("75", 12, {"A": 12})
+        with self.assertRaises(ValueError):  # 12 missing B
+            cutting_length("12", 16, {"A": 1000})
+
     def test_rounding(self):
         self.assertEqual(round_up_25(3000), 3000)
         self.assertEqual(round_up_25(3001), 3025)
@@ -87,9 +123,9 @@ class TestShapes(unittest.TestCase):
 class TestSchedule(unittest.TestCase):
     def test_sample_csv_parses_and_validates(self):
         schedule = BarSchedule.from_csv(EXAMPLES / "sample_bbs.csv")
-        self.assertEqual(len(schedule.items), 10)
+        self.assertEqual(len(schedule.items), 14)
         codes = {item.shape_code for item in schedule.items}
-        self.assertEqual(codes, {"00", "11", "21", "51", "63"})
+        self.assertEqual(codes, {"00", "11", "12", "21", "26", "31", "51", "63", "75"})
         self.assertEqual(schedule.validate(), [])
 
     def test_weights(self):
@@ -163,6 +199,29 @@ class TestCli(unittest.TestCase):
         code, out, _ = self.run_cli(["validate", path])
         self.assertEqual(code, 1)
         self.assertIn("FAIL", out)
+
+    def test_schedule_export_formats(self):
+        sample = str(EXAMPLES / "sample_bbs.csv")
+        code, out, _ = self.run_cli(["schedule", sample, "--format", "table"])
+        self.assertEqual(code, 0)
+        self.assertIn("Cut (mm)", out)
+        self.assertIn("P01", out)
+        self.assertIn("TOTAL", out)
+
+        code, out, _ = self.run_cli(["schedule", sample, "--format", "json"])
+        self.assertEqual(code, 0)
+        rows = json.loads(out)
+        self.assertEqual(len(rows), 14)
+        self.assertEqual(
+            set(rows[0]),
+            {"mark", "shape_code", "diameter_mm", "quantity",
+             "cutting_length_mm", "total_length_m", "weight_kg"},
+        )
+
+        code, out, _ = self.run_cli(["schedule", sample, "--format", "csv"])
+        self.assertEqual(code, 0)
+        self.assertIn("mark,shape_code,diameter_mm", out)
+        self.assertIn("B07,31,20", out)
 
     def test_summary_formats(self):
         sample = str(EXAMPLES / "sample_bbs.csv")

@@ -14,7 +14,7 @@ from .standards import mass_per_metre
 
 
 def _add_dimension_flags(parser: argparse.ArgumentParser) -> None:
-    for letter in ("A", "B", "C"):
+    for letter in ("A", "B", "C", "D"):
         parser.add_argument(
             f"-{letter}",
             f"--{letter.lower()}",
@@ -28,7 +28,7 @@ def _add_dimension_flags(parser: argparse.ArgumentParser) -> None:
 def _cmd_calc(args: argparse.Namespace) -> int:
     dimensions = {
         letter: value
-        for letter, value in (("A", args.A), ("B", args.B), ("C", args.C))
+        for letter, value in (("A", args.A), ("B", args.B), ("C", args.C), ("D", args.D))
         if value is not None
     }
     try:
@@ -127,6 +127,59 @@ def _cmd_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def _schedule_rows(schedule: BarSchedule) -> list[dict]:
+    return [
+        {
+            "mark": item.mark,
+            "shape_code": normalise_shape_code(item.shape_code),
+            "diameter_mm": item.diameter_mm,
+            "quantity": item.quantity,
+            "cutting_length_mm": item.cutting_length_mm(),
+            "total_length_m": round(item.total_length_m, 3),
+            "weight_kg": round(item.weight_kg, 3),
+        }
+        for item in schedule.items
+    ]
+
+
+def _cmd_schedule(args: argparse.Namespace) -> int:
+    schedule = _load_schedule(args.csv_file)
+    if schedule is None:
+        return 2
+    errors = [i for i in schedule.validate() if i.severity == "error"]
+    if errors:
+        for issue in errors:
+            print(issue, file=sys.stderr)
+        print("error: fix validation errors before exporting", file=sys.stderr)
+        return 1
+    rows = _schedule_rows(schedule)
+    if args.format == "json":
+        print(json.dumps(rows, indent=2))
+    elif args.format == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=list(rows[0]) if rows else
+            ["mark", "shape_code", "diameter_mm", "quantity",
+             "cutting_length_mm", "total_length_m", "weight_kg"])
+        writer.writeheader()
+        writer.writerows(rows)
+        print(buffer.getvalue(), end="")
+    else:
+        print(f"{'Mark':<8} {'Shape':>5} {'Dia':>4} {'Qty':>5} "
+              f"{'Cut (mm)':>9} {'Length (m)':>11} {'Weight (kg)':>12}")
+        print("-" * 60)
+        for row in rows:
+            print(f"{row['mark']:<8} {row['shape_code']:>5} "
+                  f"{row['diameter_mm']:>4g} {row['quantity']:>5} "
+                  f"{row['cutting_length_mm']:>9g} "
+                  f"{row['total_length_m']:>11.3f} {row['weight_kg']:>12.3f}")
+        print("-" * 60)
+        print(f"{'TOTAL':<8} {'':>5} {'':>4} "
+              f"{sum(r['quantity'] for r in rows):>5} {'':>9} "
+              f"{sum(r['total_length_m'] for r in rows):>11.3f} "
+              f"{sum(r['weight_kg'] for r in rows):>12.3f}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bs8666-bbs",
@@ -136,7 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     calc = sub.add_parser("calc", help="single bar calculation")
     calc.add_argument("--shape-code", required=True,
-                      help="BS 8666 shape code (00, 11, 21, 51, 63)")
+                      help="BS 8666 shape code (00, 11, 12, 21, 26, 31, 51, 63, 75)")
     calc.add_argument("--diameter", type=float, required=True,
                       help="bar diameter (mm)")
     calc.add_argument("--quantity", type=int, default=1)
@@ -154,6 +207,13 @@ def build_parser() -> argparse.ArgumentParser:
     summary.add_argument("--format", choices=("table", "json", "csv"),
                          default="table")
     summary.set_defaults(func=_cmd_summary)
+
+    schedule_cmd = sub.add_parser(
+        "schedule", help="row-by-row BBS export")
+    schedule_cmd.add_argument("csv_file")
+    schedule_cmd.add_argument("--format", choices=("table", "json", "csv"),
+                              default="table")
+    schedule_cmd.set_defaults(func=_cmd_schedule)
     return parser
 
 
