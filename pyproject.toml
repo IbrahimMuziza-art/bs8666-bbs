@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bs8666-bbs"
+version = "0.1.0"
+description = "Zero-dependency BS 8666 bar bending schedule calculations and validation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ibrahim Mustafa" }]
+keywords = ["bs8666", "rebar", "bar-bending-schedule", "bbs", "quantity-surveying"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/IbrahimMuziza-art/bs8666-bbs"
+Repository = "https://github.com/IbrahimMuziza-art/bs8666-bbs"
+
+[project.scripts]
+bs8666-bbs = "bs8666_bbs.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
