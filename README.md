@@ -48,12 +48,14 @@ diameters, and warns when a cutting length exceeds the default
 Requires Python >= 3.10. No third-party runtime dependencies.
 
 ```bash
-pip install .
+pip install bs8666-bbs
 ```
 
-The package metadata is PyPI-ready; a PyPI release is planned, after
-which `pip install bs8666-bbs` will work. Until then, install from a
-checkout as above.
+Or install from a source checkout:
+
+```bash
+pip install .
+```
 
 Or run straight from a checkout without installing:
 
